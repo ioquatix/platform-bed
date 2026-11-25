@@ -1,0 +1,557 @@
+// Variant 3: bed2.scad with drawers, keeping bed2's clean lines. Low drawers, two per side between the
+// legs, each with a single 200x25 front just off the floor, so there's still open shadow between the
+// drawers and the deck. They run on full-extension slides mounted on three full-width 200x25 boards on
+// edge, hung off the head legs, the centre leg and the foot legs at the same height as the drawer fronts
+// (or optionally a ply carcass, or castors).
+// No panel across the foot.
+//
+// Base design (from bed2.scad): the mattress sits directly on top of a thin, floating deck.
+//
+// The deck is a "picture frame" of 200x25 laid flat, with the 50x25 slats inside it, flush with the
+// top. There are no aprons: from the side you see the mattress, a 20mm reveal, the 19mm deck edge,
+// and everything else is set back in shadow.
+//
+// Under the deck, 100x50 bearers sit on edge straddling every joint between the flat boards and the
+// slats (half under each, like a deck joist under a butt joint). 100x100 legs rise to the underside
+// of the deck beside the side bearers. A hidden 100x50 rim, set back under each side edge, carries the
+// outer half of the flat side boards and is bolted to the legs, so each leg is sandwiched rim|leg|bearer.
+// At each end a single 100x50 apron: at the head between the legs, flush against the headboard; at the
+// foot across the full width in front of the legs, set back like the side rims.
+// The head end isn't set back, so the detachable headboard bolts to the head legs as before.
+//
+// All dimensions in mm. Axes: X = across the bed, Y = head (0) -> foot, Z = up.
+// Timber sizes are *dressed* (DAR): 200x25 -> ~190x19, 100x50 -> ~90x45, 100x100 -> ~90x90,
+// 50x25 -> ~42x19. Measure what you buy and update below.
+
+/* [Mattress] */
+mattress_w = 1800;
+mattress_l = 2000;
+mattress_h = 150;
+mattress_r = 50;              // corner radius (seen from above)
+
+/* [Deck] */
+deck_corner_r = 50;           // radius on the two foot corners of the flat border
+overhang = -20;               // how far the frame sticks out past the mattress at the sides + foot
+                              // (negative = mattress overhangs); the head end is flush against the headboard
+
+/* [Timber (dressed sizes)] */
+board_h = 190;                // 200x25
+board_t = 19;
+post_w = 90;                  // 100x50
+post_t = 45;
+leg_w = 90;                   // 100x100
+slat_w = 42;                  // 50x25
+slat_t = 19;
+
+/* [Heights] */
+deck_bottom = 331;            // underside of the flat boards / slats -> deck top 350, futon top 500, with a
+                              // 31mm clearance between the drawer fronts and the rim above them
+
+/* [Slats] */
+slats = 20;                   // number of slats, spread evenly between the flat head and foot boards
+slat_target_centres = 100;    // used when slats = 0: pick a count giving roughly these centres
+
+/* [Headboard] */
+headboard_boards = 3;
+headboard_clearance = 150;    // gap from the top of the deck to the bottom of the headboard boards
+headboard_gap = 10;
+
+/* [Legs] */
+side_mid_legs = false;        // extra legs halfway along each side (not needed structurally)
+centre_end_legs = false;      // extra legs under the ends of the spine (its ends sit on the head/foot rims)
+
+/* [Drawers] */
+drawer_mount = "panels";      // "panels":  slides on three full-width 200x25 boards on edge (head, middle,
+                              //            foot), fixed to the legs (simplest, best on carpet)
+                              // "carcass": slides inside a floor-standing ply carcass per side
+                              // "castors": drawer boxes on castors, straight on the floor
+drawer_front_boards = 1;      // fronts are this many 200x25 boards edge-glued (1 -> 190mm tall)
+drawer_floor_gap = 20;        // gap under the fronts
+drawer_box_h = 160;
+// slides + carcass
+slide_len = 700;              // full-extension side-mount slides, rated 45kg+
+slide_t = 12.7;               // standard side clearance per slide
+carcass_t = 18;               // ply
+carcass_h = 200;              // kept just under the top of the drawer fronts so they hide it
+carcass_d = 715;
+carcass_end_gap = 5;          // clearance to the legs at each end
+stretcher_w = 80;             // flat ply strips along the top, front and back, keep the carcass square
+// castors
+drawer_depth = 720;           // overall, including the 19mm front
+castor_h = 25;
+show_foot_panel = false;      // optional panel across the foot (same height as the drawer fronts)
+
+/* [Bedside cabinets] */
+show_bedside = true;          // two-tier bedside units at the head end, tied to the bed (below)
+bedside_d = 380;              // out from the bed
+bedside_spacer_t = 62.5;      // gap from the side rim to the unit (the arms bridge it): leaves a 10mm
+                              // shadow gap to the futon and to the end of the headboard boards
+bedside_backrest = true;      // one headboard-style board across the back legs, in line with the headboard
+stick = 45;                   // 50x50 framing for the bedside units (dressed)
+show_cabinets = false;        // the older wall-hung cabinets
+cabinet_bottom = 210;         // wall-hung; the bed drawers slide out underneath
+cabinet_w = 450;
+cabinet_side_gap = 30;
+cabinet_back_t = 6;
+cabinet_drawer_open = 0;
+
+/* [Display] */
+show_mattress = true;
+show_drawers = true;
+show_slats = true;
+show_deck = true;
+show_frame = true;            // bearers, rims, aprons and legs
+show_headboard = true;
+drawer_open = 0;              // how far the left-hand drawers are pulled out (mm)
+explode = 0;                  // how far the headboard is pulled away (mm)
+
+// ---------------------------------------------------------------- derived
+W = mattress_w + 2 * overhang;          // outer width of the deck
+L = mattress_l + overhang;              // outer length of the deck (flush with the mattress at the head)
+t = board_t;
+deck_top = deck_bottom + t;
+bearer_bottom = deck_bottom - post_w;
+
+bearer_x = W/2 - board_h;               // centre of the side bearers = joint between flat board and slat ends
+
+// legs stand against the outside of the side bearers, the rim against the outside of the legs
+leg_x0 = bearer_x + post_t/2;           // inner face of the side legs
+leg_inset = W/2 - (leg_x0 + leg_w);     // outer face of the legs, in from the deck edge (77.5)
+rim_inset = leg_inset - post_t;         // outer face of the hidden rim, in from the deck edge (32.5)
+assert(rim_inset > 10, "Flat boards too narrow for bearer + leg + rim");
+
+head_leg_y = 0;                                    // head legs: flush with the head end (headboard bolts to them)
+foot_leg_y = L - leg_inset - leg_w;                // foot legs: set back like the sides
+mid_y = (head_leg_y + leg_w + foot_leg_y) / 2 - leg_w/2;   // halfway between the head and foot legs
+opening = side_mid_legs ? mid_y - (head_leg_y + leg_w) : foot_leg_y - (head_leg_y + leg_w);
+side_leg_ys = side_mid_legs ? [head_leg_y, mid_y, foot_leg_y] : [head_leg_y, foot_leg_y];
+// centre legs under the spine; the optional end ones sit just inside the head and foot aprons
+// the drawers split halfway between the head and foot legs. With full-width rail boards, the middle board
+// runs along that line, so the centre leg sits just to its head side and the board screws flat to it;
+// otherwise the centre leg is centred on the line.
+drawer_split_y = (head_leg_y + leg_w + foot_leg_y) / 2;
+centre_mid_y = (show_drawers && drawer_mount == "panels") ? drawer_split_y - board_t/2 - leg_w : mid_y;
+centre_leg_ys = centre_end_legs ? [head_leg_y + post_t, centre_mid_y, L - leg_inset - leg_w] : [centre_mid_y];
+
+slat_len = W - 2 * board_h;
+slat_zone = L - 2 * board_h;
+slat_count = slats > 0 ? slats : round((slat_zone - (slat_target_centres - slat_w)) / slat_target_centres);
+slat_gap = (slat_zone - slat_count * slat_w) / (slat_count + 1);
+
+headboard_bottom = deck_top + headboard_clearance;
+headboard_panel_h = headboard_boards * board_h + (headboard_boards - 1) * headboard_gap;
+headboard_top = headboard_bottom + headboard_panel_h;
+headboard_w = max(W, mattress_w);
+
+// two drawers per side: one per opening, or side by side in the single long opening
+drawer_front_x = W/2 - leg_inset;       // drawer fronts flush with the outer face of the legs
+drawer_front_h = drawer_front_boards * board_h;
+front_gap = 3;
+drawer_top_gap = 31;                               // between the top of the drawer fronts and the rim
+drawer_slides = drawer_mount != "castors";
+use_carcass = drawer_mount == "carcass";
+use_panels = drawer_mount == "panels";
+// castors
+drawer_box_w = side_mid_legs ? opening - 20 : (opening - 30) / 2;
+// slides: one carcass per side, filling the opening between the head and foot legs, two bays
+carcass_len = opening - 2 * carcass_end_gap;
+carcass_y0 = head_leg_y + leg_w + carcass_end_gap;
+carcass_front_x = drawer_front_x - t - 2;          // just behind the drawer fronts, which overlay it
+bay_w = (carcass_len - 3 * carcass_t) / 2;
+slide_box_w = bay_w - 2 * slide_t;
+slide_box_z = carcass_t + 10;
+slide_front_w = (carcass_len - front_gap) / 2;     // overlay fronts, one per bay
+// rail boards: three full-width 200x25 on edge standing on the floor, from one side's drawer fronts to
+// the other's: against the head legs, along the drawer split (against the centre leg), against the foot legs
+panel_len = 2 * carcass_front_x;
+panel_ys = [head_leg_y + leg_w, drawer_split_y - t/2, foot_leg_y - t];
+panel_bay_y = [for (i = [0, 1]) panel_ys[i] + t];
+panel_bay_w = panel_ys[1] - panel_ys[0] - t;
+panel_box_w = panel_bay_w - 2 * slide_t;
+rail_z = drawer_floor_gap;                         // rail boards line up with the drawer fronts, off the floor
+panel_box_z = rail_z + slat_t + 2;                 // just above the bottom battens
+panel_front_w = (opening - 3 * front_gap) / 2;
+box_h_limit = use_panels ? rail_z + board_h - panel_box_z - 5
+            : use_carcass ? carcass_h - carcass_t - slide_box_z - 5
+            : bearer_bottom - 10 - castor_h;
+assert(drawer_box_h <= box_h_limit, "Drawer boxes too tall");
+assert(!use_carcass || carcass_h <= bearer_bottom - 10, "Carcass won't clear the rim");
+assert(!use_carcass || drawer_floor_gap + drawer_front_h >= carcass_h, "Drawer fronts don't hide the carcass");
+assert(!use_panels || drawer_floor_gap + drawer_front_h >= rail_z + board_h, "Drawer fronts don't hide the rail boards");
+assert(!use_panels || carcass_front_x - slide_len > leg_w/2 + 5, "Drawers would hit the centre leg");
+assert(!use_panels || abs(panel_ys[2] - panel_ys[1] - t - panel_bay_w) < 0.01, "Bays aren't equal - centre leg isn't centred");
+assert(!use_carcass || carcass_front_x - carcass_d > leg_w/2 + 10, "Carcass too deep - it hits the centre leg");
+assert(!use_carcass || carcass_d >= slide_len + 5, "Carcass too shallow for the slides");
+front_w = use_panels ? panel_front_w : use_carcass ? slide_front_w : drawer_box_w;
+assert(drawer_floor_gap + drawer_front_h <= bearer_bottom - drawer_top_gap, "Drawer fronts won't clear the rim");
+if (show_drawers && drawer_floor_gap + drawer_front_h < bearer_bottom - drawer_top_gap - 1)
+	echo(str("Note: ", bearer_bottom - drawer_floor_gap - drawer_front_h, " mm of open space above the drawer fronts; deck_bottom = ", drawer_floor_gap + drawer_front_h + drawer_top_gap + post_w, " closes it"));
+assert(!show_cabinets || drawer_floor_gap + drawer_front_h <= cabinet_bottom - 10, "Drawers won't clear the bedside cabinets");
+assert(drawer_slides || drawer_front_x - drawer_depth > leg_w/2 + 10, "Drawers too deep - they hit the centre legs");
+
+// ---------------------------------------------------------------- colours
+c_flat = [0.82, 0.65, 0.46];
+c_board = [0.78, 0.60, 0.42];
+c_post = [0.70, 0.52, 0.35];
+c_slat = [0.88, 0.75, 0.55];
+c_front = [0.74, 0.56, 0.38];
+c_box = [0.85, 0.80, 0.70];
+c_mattress = [0.95, 0.95, 0.97, 0.55];
+c_cleat = [0.60, 0.45, 0.30];
+c_ply = [0.90, 0.85, 0.72];
+
+module part(c, pos, size) { color(c) translate(pos) cube(size); }
+
+// ---------------------------------------------------------------- deck
+module deck_frame() {
+	// flat 200x25 "picture frame"; shown butt-jointed, mitre the corners for the cleanest look
+	// side boards run full length, so they carry the rounded foot corners
+	r = deck_corner_r;
+	for (s = [-1, 1]) mirror([s < 0 ? 1 : 0, 0, 0])
+		color(c_flat) translate([0, 0, deck_bottom]) linear_extrude(t) hull() {
+			translate([W/2 - board_h, 0]) square([board_h, L - r]);
+			translate([W/2 - board_h, 0]) square([board_h - r, L]);
+			translate([W/2 - r, L - r]) circle(r = r, $fn = 48);
+		}
+	for (y = [0, L - board_h])
+		part(c_flat, [-W/2 + board_h, y, deck_bottom], [W - 2 * board_h, board_h, t]);
+}
+
+module slats() {
+	for (i = [0 : slat_count - 1])
+		part(c_slat, [-slat_len/2, board_h + slat_gap + i * (slat_w + slat_gap), deck_bottom], [slat_len, slat_w, slat_t]);
+}
+
+// ---------------------------------------------------------------- structure
+// Each member gets its own shade so neighbouring parts are easy to tell apart:
+// lengthwise (Y) = warm browns, crosswise (X) = reddish, legs (Z) = grey-browns.
+c_rim_l = [0.50, 0.34, 0.20];    c_rim_r = [0.58, 0.40, 0.24];
+c_bearer_l = [0.74, 0.55, 0.30]; c_bearer_r = [0.82, 0.62, 0.36];
+c_spine = [0.92, 0.74, 0.46];
+c_head_apron = [0.62, 0.28, 0.22];
+c_foot_apron = [0.70, 0.33, 0.26];
+c_legs = [[0.42, 0.38, 0.34], [0.50, 0.45, 0.40], [0.58, 0.52, 0.46], [0.66, 0.60, 0.54], [0.36, 0.32, 0.28], [0.46, 0.40, 0.34]];
+
+foot_apron_y = L - leg_inset;            // single 100x50 across the foot, in front of the foot legs, rim edge to rim edge
+head_apron_y = head_leg_y;                    // single 100x50 across the head, flush with the head end (against the headboard)
+
+module bearers() {
+	// side bearers + spine run from the head apron to the foot apron
+	for (x = [-bearer_x, 0, bearer_x])
+		part(x < 0 ? c_bearer_l : x > 0 ? c_bearer_r : c_spine, [x - post_t/2, head_apron_y + post_t, bearer_bottom], [post_t, foot_apron_y - head_apron_y - post_t, post_w]);
+}
+
+module rim() {
+	// hidden 100x50 on edge under the outer half of the flat side boards, set back in the shadow;
+	// stops flush with the foot face of the foot legs
+	for (s = [-1, 1])
+		part(s < 0 ? c_rim_l : c_rim_r, [s > 0 ? W/2 - leg_inset : -W/2 + rim_inset, 0, bearer_bottom], [post_t, L - leg_inset, post_w]);
+	// foot apron: one 100x50 across the full width in front of the foot legs, covering the ends of the
+	// side rims, so the shadow line is the same all round
+	part(c_foot_apron, [-W/2 + rim_inset, foot_apron_y, bearer_bottom], [W - 2 * rim_inset, post_t, post_w]);
+	// head apron: one 100x50 between the head legs, flush with the head end so it sits against the headboard
+	part(c_head_apron, [-leg_x0, head_apron_y, bearer_bottom], [2 * leg_x0, post_t, post_w]);
+}
+
+module legs() {
+	// 100x100 up to the underside of the deck, sandwiched between bearer and rim
+	for (i = [0 : len(side_leg_ys) - 1]) for (s = [-1, 1])
+		part(c_legs[(2 * i + (s > 0 ? 1 : 0)) % len(c_legs)], [s > 0 ? leg_x0 : -leg_x0 - leg_w, side_leg_ys[i], 0], [leg_w, leg_w, deck_bottom]);
+	// centre legs: full height to the underside of the slats, with a 45 x 90 slot (bridle) cut in the
+	// top so the spine drops in; the two 22.5mm cheeks either side carry the slats as well
+	for (i = [0 : len(centre_leg_ys) - 1]) {
+		y = centre_leg_ys[i];
+		difference() {
+			part(c_legs[(i + 4) % len(c_legs)], [-leg_w/2, y, 0], [leg_w, leg_w, deck_bottom]);
+			translate([-post_t/2, y - 1, bearer_bottom]) cube([post_t, leg_w + 2, post_w + 1]);
+		}
+	}
+}
+
+// ---------------------------------------------------------------- headboard
+// The posts bolt straight onto the head legs (no spacers). The boards are fixed to the front of the
+// posts, so they sit over the head end of the futon, starting headboard_clearance above the deck.
+module headboard() {
+	translate([0, -explode, 0]) {
+		for (i = [0 : headboard_boards - 1])
+			part(c_board, [-headboard_w/2, 0, headboard_bottom + i * (board_h + headboard_gap)], [headboard_w, t, board_h]);
+		// posts line up with the head legs
+		for (s = [-1, 1])
+			part(c_post, [s > 0 ? leg_x0 : -leg_x0 - leg_w, -post_t, 0], [leg_w, post_t, headboard_top]);
+		part(c_post, [-post_w/2, -post_t, headboard_bottom], [post_w, post_t, headboard_panel_h]);
+	}
+}
+
+// bolts: post, into the head leg
+module headboard_bolts() {
+	for (s = [-1, 1]) for (z = [deck_bottom - 200, deck_bottom - 70])
+		color("silver") translate([s * (leg_x0 + leg_w/2), -post_t - 15 - explode, z])
+			rotate([-90, 0, 0]) cylinder(d = 10, h = post_t + leg_w + 10, $fn = 16);
+}
+
+// ---------------------------------------------------------------- drawers
+// boxes on castors between the legs; fronts flush with the outer face of the legs, set back under the rim
+module drawer(s, i) {
+	box_y = side_mid_legs ? (i == 0 ? head_leg_y + leg_w : mid_y + leg_w) + 10
+	                      : head_leg_y + leg_w + 10 + i * (drawer_box_w + 10);
+	pull = (s < 0) ? drawer_open : 0;
+	translate([s * pull, 0, 0]) mirror([s < 0 ? 1 : 0, 0, 0]) {
+		part(c_box, [drawer_front_x - drawer_depth, box_y, castor_h], [drawer_depth - t, drawer_box_w, drawer_box_h]);
+		for (b = [0 : drawer_front_boards - 1])
+			part(c_front, [drawer_front_x - t, box_y, drawer_floor_gap + b * board_h], [t, drawer_box_w, board_h]);
+	}
+}
+
+// drawers on slides: overlay fronts flush with the legs, boxes running on slides inside the carcass
+module slide_drawer(s, i) {
+	pull = (s < 0) ? drawer_open : 0;
+	bay_y = carcass_y0 + carcass_t + i * (bay_w + carcass_t);
+	translate([s * pull, 0, 0]) mirror([s < 0 ? 1 : 0, 0, 0]) {
+		for (b = [0 : drawer_front_boards - 1])
+			part(c_front, [drawer_front_x - t, carcass_y0 + i * (slide_front_w + front_gap), drawer_floor_gap + b * board_h], [t, slide_front_w, board_h]);
+		part(c_box, [carcass_front_x - slide_len, bay_y + slide_t, slide_box_z], [slide_len, slide_box_w, drawer_box_h]);
+	}
+}
+
+// floor-standing ply carcass: base, three uprights (ends + middle), flat stretchers front and back on top.
+// No top or back - the bed is above it. Slides under the bed as one piece; independent of the frame.
+module carcass(s) {
+	c_slide = [0.62, 0.64, 0.68];
+	x0 = carcass_front_x - carcass_d;
+	mirror([s < 0 ? 1 : 0, 0, 0]) {
+		// base stops short at the front so its edge doesn't show under the drawer fronts
+		part(c_ply, [x0, carcass_y0, 0], [carcass_d - 20, carcass_len, carcass_t]);
+		for (j = [0 : 2])
+			part(c_ply, [x0, carcass_y0 + j * (bay_w + carcass_t), carcass_t], [carcass_d, carcass_t, carcass_h - 2 * carcass_t]);
+		for (x = [x0, carcass_front_x - stretcher_w])
+			part(c_ply, [x, carcass_y0, carcass_h - carcass_t], [stretcher_w, carcass_len, carcass_t]);
+		// slides (fixed halves) on the inside faces of the uprights
+		for (i = [0, 1]) for (k = [0, 1]) {
+			bay_y = carcass_y0 + carcass_t + i * (bay_w + carcass_t);
+			part(c_slide, [carcass_front_x - slide_len, bay_y + k * (bay_w - slide_t), slide_box_z + drawer_box_h/2 - 22], [slide_len, slide_t, 45]);
+		}
+	}
+}
+
+// rail boards: three full-width 200x25 boards on edge, lifted off the floor to line up with the drawer
+// fronts. They hang off the legs: the head and foot ones screw to the legs at both ends; the middle one
+// screws flat to the centre leg. On each side, short 50x25 battens along their bottom edges between them
+// keep the ends of the middle board in line (nothing over the top, so the drawers get the full height).
+module rail_boards() {
+	for (y = panel_ys)
+		part(c_board, [-carcass_front_x, y, rail_z], [panel_len, t, board_h]);
+}
+
+module rail_panels(s) {
+	c_slide = [0.62, 0.64, 0.68];
+	mirror([s < 0 ? 1 : 0, 0, 0]) {
+		for (i = [0, 1]) {
+			part(c_slat, [carcass_front_x - slat_w, panel_bay_y[i], rail_z], [slat_w, panel_bay_w, slat_t]);
+			for (k = [0, 1])
+				part(c_slide, [carcass_front_x - slide_len, panel_bay_y[i] + k * (panel_bay_w - slide_t), panel_box_z + drawer_box_h/2 - 22], [slide_len, slide_t, 45]);
+		}
+	}
+}
+
+module panel_drawer(s, i) {
+	pull = (s < 0) ? drawer_open : 0;
+	translate([s * pull, 0, 0]) mirror([s < 0 ? 1 : 0, 0, 0]) {
+		for (b = [0 : drawer_front_boards - 1])
+			part(c_front, [drawer_front_x - t, head_leg_y + leg_w + front_gap + i * (panel_front_w + front_gap), drawer_floor_gap + b * board_h], [t, panel_front_w, board_h]);
+		part(c_box, [carcass_front_x - slide_len, panel_bay_y[i] + slide_t, panel_box_z], [slide_len, panel_box_w, drawer_box_h]);
+	}
+}
+
+module drawers() {
+	for (s = [-1, 1]) {
+		if (use_panels) { if (s > 0) rail_boards(); rail_panels(s); for (i = [0, 1]) panel_drawer(s, i); }
+		else if (use_carcass) { carcass(s); for (i = [0, 1]) slide_drawer(s, i); }
+		else for (i = [0, 1]) drawer(s, i);
+	}
+}
+
+// foot panel: same boards and height as the drawer fronts, screwed to the foot face of the foot legs,
+// under the foot apron and as wide as it
+module foot_panel() {
+	for (b = [0 : drawer_front_boards - 1])
+		part(c_front, [-W/2 + rim_inset, L - leg_inset, drawer_floor_gap + b * board_h], [W - 2 * rim_inset, t, board_h]);
+}
+
+// ---------------------------------------------------------------- bedside cabinets
+// wall-hung; the open shelf lines up with the bottom headboard board, the drawer with the second
+wall_y = -post_t;
+cabinet_d = 2 * board_h;
+cabinet_shelf_top = cabinet_bottom + board_h;
+cabinet_top = cabinet_bottom + 2 * board_h + headboard_gap;
+cabinet_drawer_bottom = cabinet_shelf_top + headboard_gap;
+cabinet_inner_w = cabinet_w - 2 * t;
+cabinet_back_y = t;
+cabinet_drawer_h = cabinet_top - t - cabinet_shelf_top - 15;
+cabinet_drawer_w = cabinet_inner_w - 2 * 13;
+cabinet_drawer_d = cabinet_d - cabinet_back_y - cabinet_back_t - 10;
+cleat_h = 90;
+
+module cabinet() {
+	w = cabinet_w;
+	for (x = [0, w - t])
+		part(c_board, [x, 0, cabinet_bottom], [t, cabinet_d, cabinet_top - cabinet_bottom]);
+	for (z = [cabinet_bottom, cabinet_shelf_top - t, cabinet_top - t])
+		part(c_board, [t, 0, z], [cabinet_inner_w, cabinet_d, t]);
+	part(c_ply, [t, cabinet_back_y, cabinet_bottom + t], [cabinet_inner_w, cabinet_back_t, cabinet_top - cabinet_bottom - 2 * t]);
+	part(c_cleat, [t, 0, cabinet_top - t - cleat_h], [cabinet_inner_w, cabinet_back_y, cleat_h]);
+	translate([0, cabinet_drawer_open, 0]) {
+		part(c_front, [0, cabinet_d, cabinet_drawer_bottom], [w, t, cabinet_top - cabinet_drawer_bottom]);
+		part(c_box, [(w - cabinet_drawer_w) / 2, cabinet_d - cabinet_drawer_d, cabinet_shelf_top + 5], [cabinet_drawer_w, cabinet_drawer_d, cabinet_drawer_h]);
+	}
+}
+
+module cabinets() {
+	for (s = [-1, 1])
+		translate([s * (headboard_w/2 + cabinet_side_gap), wall_y, 0])
+			mirror([s < 0 ? 1 : 0, 0, 0]) cabinet();
+}
+
+module mattress() {
+	r = mattress_r;
+	color(c_mattress) translate([0, 0, deck_top]) hull()
+		for (x = [-mattress_w/2 + r, mattress_w/2 - r], y = [r, mattress_l - r])
+			translate([x, y, 0]) cylinder(r = r, h = mattress_h, $fn = 48);
+}
+
+// ---------------------------------------------------------------- bedside units (bed-mounted)
+// A small open unit beside the head of the bed, in the style of the headboard:
+//   - two 50x50 back legs, floor to the top, in line with the headboard posts; the box (side boards and
+//     both tiers) sits in front of them, its back edge butted up against their front faces
+//   - two 50x50 arms running in to the bed's side rim, fixed to it with bed bolts. Their tops are flush
+//     with the underside of the deck panels (and the top of the rim), and they run under the middle of
+//     each lower-tier board
+//   - two tiers, each two 200x25 boards with a 10mm shadow gap:
+//       lower tier: top level with the top of the bed base (the deck); between the side boards, sitting
+//                   directly on the arms
+//       upper tier: top level with the futon (and the bottom of the headboard boards); full width, sitting
+//                   on top of the side boards
+//   - two 200x25 side boards on edge (ripped to fit between the tiers), sitting on the arms and screwed
+//     to the back legs
+//   - optionally the back legs carry on up and take one board in line with the bottom headboard board,
+//     continuing the headboard's line out over the unit
+// Everything is above the drawer fronts and the legs are behind where the head drawer starts.
+bedside_x0 = W/2 - rim_inset + bedside_spacer_t;  // bed-side face of the unit
+bedside_x1 = bedside_x0 + bedside_d;
+bedside_leg_y = -stick;                            // legs against the wall, in line with the headboard posts
+bedside_y0 = bedside_leg_y + stick;                // the box starts at the front faces of the legs
+bedside_w = 2 * board_h + headboard_gap;           // along the bed: two boards + gap
+bedside_tops = [deck_top, deck_top + mattress_h];  // lower tier = deck, upper tier = futon
+bedside_side_z0 = bedside_tops[0] - t;             // side boards: from the top of the arms ...
+bedside_side_h = bedside_tops[1] - t - bedside_side_z0;   // ... to the underside of the upper tier
+bedside_arm_z0 = bedside_side_z0 - stick;          // bottom of the arms
+bedside_arm_ys = [for (i = [0, 1]) bedside_y0 + i * (board_h + headboard_gap) + board_h/2 - stick/2];   // under each lower board
+bedside_leg_top = bedside_backrest ? headboard_bottom + board_h : bedside_tops[1];
+assert(!show_bedside || bedside_x0 >= mattress_w/2 + 5, "Bedside unit hits the futon - increase bedside_spacer_t");
+assert(!show_bedside || bedside_y0 <= head_leg_y + leg_w + front_gap, "Bedside legs are in the way of the head drawer");
+assert(!show_bedside || bedside_arm_z0 >= drawer_floor_gap + drawer_front_h + 10, "Bedside arms won't clear the drawers");
+assert(!show_bedside || bedside_arm_z0 >= bearer_bottom, "Bedside arms don't line up with the side rim");
+assert(!show_bedside || bedside_side_h <= board_h, "Side boards taller than a 200x25");
+
+module bedside(s) {
+	c_stick = [0.66, 0.50, 0.33];
+	inner = bedside_x0 + t;                            // inside faces of the side boards
+	outer = bedside_x1 - t;
+	leg_xs = [bedside_x0, bedside_x1 - stick];         // flush with the sides of the box
+	mirror([s < 0 ? 1 : 0, 0, 0]) {
+		// back legs, floor to the top (or up to the top of the backrest board)
+		for (x = leg_xs)
+			part(c_stick, [x, bedside_leg_y, 0], [stick, stick, bedside_leg_top]);
+		// backrest: one board on the front of the legs, in the same plane and at the same height as the
+		// bottom headboard board
+		if (bedside_backrest)
+			part(c_board, [bedside_x0, 0, headboard_bottom], [bedside_d, t, board_h]);
+		// arms from the side rim out to the outer side, tops flush with the underside of the deck
+		for (y = bedside_arm_ys)
+			part(c_stick, [W/2 - rim_inset, y, bedside_arm_z0], [bedside_x1 - (W/2 - rim_inset), stick, stick]);
+		// side boards on edge, on the arms, between the tiers
+		for (x = [bedside_x0, outer])
+			part(c_board, [x, bedside_y0, bedside_side_z0], [t, bedside_w, bedside_side_h]);
+		// tiers: two boards with a shadow gap, butted up against the legs.
+		// lower: between the side boards, on the arms. upper: full width, on top of the side boards.
+		for (k = [0, 1]) {
+			top = bedside_tops[k];
+			x0 = k == 0 ? inner : bedside_x0;
+			x1 = k == 0 ? outer : bedside_x1;
+			for (i = [0, 1])
+				part(c_board, [x0, bedside_y0 + i * (board_h + headboard_gap), top - t], [x1 - x0, board_h, t]);
+		}
+		// bed bolts into the ends of the arms: through the head leg and rim where the arm lines up with the
+		// head leg, otherwise through the rim
+		for (y = bedside_arm_ys) {
+			x_from = (y + stick/2 < head_leg_y + leg_w - 10) ? leg_x0 - 5 : W/2 - rim_inset - post_t - 5;
+			color("silver") translate([x_from, y + stick/2, bedside_arm_z0 + stick/2]) rotate([0, 90, 0])
+				cylinder(d = 10, h = W/2 - rim_inset - x_from + 80, $fn = 16);
+		}
+	}
+}
+
+module bedsides() { for (s = [-1, 1]) bedside(s); }
+
+// ---------------------------------------------------------------- assembly
+if (show_deck) deck_frame();
+if (show_slats) slats();
+if (show_frame) { bearers(); rim(); legs(); }
+if (show_headboard) { headboard(); headboard_bolts(); }
+if (show_drawers) drawers();
+if (show_foot_panel) foot_panel();
+if (show_cabinets) cabinets();
+if (show_bedside) bedsides();
+if (show_mattress) mattress();
+
+// ---------------------------------------------------------------- cut list
+echo(str("Deck ", W, " x ", L, " under a ", mattress_w, " x ", mattress_l, " mattress (", -overhang, " mm reveal at sides + foot), headboard adds ", post_t, " behind"));
+echo(str("Deck top ", deck_top, ", mattress top ", deck_top + mattress_h, ", headboard boards ", headboard_bottom, "-", headboard_top));
+echo(str("From the deck edge: rim set back ", rim_inset, ", legs set back ", leg_inset, " (", leg_inset - overhang, " from the mattress edge) at the sides + foot"));
+echo(str("Drawer opening", side_mid_legs ? "s " : " (one per side) ", opening, " mm; slats ", slat_count, " with ", slat_gap, " mm gaps (centres ", slat_w + slat_gap, ")"));
+echo("--- 200x25 ---");
+echo(str("Flat side boards       2 x ", L));
+echo(str("Flat head/foot boards  2 x ", W - 2 * board_h));
+echo(str("Headboard boards       ", headboard_boards, " x ", headboard_w));
+echo(str("Drawer fronts          ", 4 * drawer_front_boards, " x ", front_w, " (", drawer_front_boards, " per drawer", drawer_front_boards > 1 ? str(", edge-glued -> ", drawer_front_h, " tall") : "", ")"));
+if (show_foot_panel) echo(str("Foot panel             ", drawer_front_boards, " x ", W - 2 * rim_inset, " (edge-glued -> ", drawer_front_h, " tall)"));
+echo("--- 100x100 ---");
+echo(str("Outer legs             ", 2 * len(side_leg_ys), " x ", deck_bottom, side_mid_legs ? " (2 head, 2 mid, 2 foot)" : " (2 head, 2 foot)"));
+echo(str("Centre legs            ", len(centre_leg_ys), " x ", deck_bottom, " (slot ", post_t, " wide x ", post_w, " deep in the top for the spine)"));
+echo("--- 100x50 ---");
+echo(str("Side bearers + spine   3 x ", foot_apron_y - head_apron_y - post_t));
+echo(str("Side rims              2 x ", L - leg_inset));
+echo(str("Foot apron             1 x ", W - 2 * rim_inset));
+echo(str("Head apron             1 x ", 2 * leg_x0));
+echo(str("Headboard posts        2 x ", headboard_top));
+echo(str("Headboard stile        1 x ", headboard_panel_h));
+echo("--- 50x25 ---");
+echo(str("Slats                  ", slat_count, " x ", slat_len));
+if (use_panels) {
+	echo(str("--- Drawers on slides: 4 boxes ", panel_box_w, " W x ", slide_len, " D x ", drawer_box_h, " H; 4 pairs of ", slide_len, "mm full-extension side-mount slides (45kg+)"));
+	echo(str("200x25 rail boards     3 x ", panel_len, " (on edge, full width: head legs, centre leg, foot legs)"));
+	echo(str("50x25 bottom battens   4 x ", panel_bay_w));
+} else if (use_carcass) {
+	echo(str("--- Drawers on slides: 4 boxes ", slide_box_w, " W x ", slide_len, " D x ", drawer_box_h, " H; 4 pairs of ", slide_len, "mm full-extension side-mount slides (45kg+)"));
+	echo(str("--- Carcasses (x2, ", carcass_t, "mm ply): each ", carcass_len, " L x ", carcass_d, " D x ", carcass_h, " H"));
+	echo(str("Base                   2 x ", carcass_len, " x ", carcass_d - 20));
+	echo(str("Uprights               6 x ", carcass_d, " x ", carcass_h - 2 * carcass_t));
+	echo(str("Top stretchers         4 x ", carcass_len, " x ", stretcher_w));
+} else
+	echo(str("--- Drawer boxes: 4 x ", drawer_box_w, " W x ", drawer_depth, " D x ", drawer_box_h, " H on ", castor_h, "mm castors"));
+if (show_bedside) {
+	echo(str("--- Bedside units (x2): each ", bedside_d, " out x ", bedside_w, " along the bed, tiers at ", bedside_tops[0], " and ", bedside_tops[1]));
+	echo(str("200x25 side boards     4 x ", bedside_w, " (on edge, ripped to ", bedside_side_h, ")"));
+	echo(str("200x25 upper boards    4 x ", bedside_d));
+	echo(str("200x25 lower boards    4 x ", bedside_d - 2 * t));
+	echo(str("50x50 back legs        4 x ", bedside_leg_top));
+	if (bedside_backrest) echo(str("200x25 backrest        2 x ", bedside_d, " (in line with the bottom headboard board, ", headboard_bottom, "-", headboard_bottom + board_h, ")"));
+	echo(str("50x50 arms             4 x ", bedside_x1 - (W/2 - rim_inset), " (bed-bolted to the side rim, tops flush with the deck underside)"));
+	echo(str("Clear between tiers: ", bedside_tops[1] - t - bedside_tops[0]));
+}
+if (show_cabinets) {
+	echo(str("--- Bedside cabinets (x2): each ", cabinet_w, " W x ", cabinet_d + t, " D, hung ", cabinet_bottom, "-", cabinet_top));
+	echo(str("200x25 sides           8 x ", cabinet_top - cabinet_bottom, " (edge-glued pairs)"));
+	echo(str("200x25 top/shelf/base  12 x ", cabinet_inner_w, " (edge-glued pairs)"));
+	echo(str("200x25 drawer fronts   2 x ", cabinet_w));
+	echo(str("200x25 French cleats   2 x ", cabinet_inner_w));
+}
