@@ -324,8 +324,9 @@ module legs() {
 // ---------------------------------------------------------------- headboard
 // The posts bolt straight onto the head legs (no spacers). The boards are fixed to the front of the
 // posts, so they sit over the head end of the futon, starting headboard_clearance above the deck.
-// The middle post runs down to the floor too, and bolts through the middle of the head apron, so it
-// stiffens the headboard and props the apron where the spine lands on it.
+// Board style: the middle post runs down to the floor too, and bolts through the middle of the head
+// apron, so it stiffens the headboard and props the apron where the spine lands on it. The koshi style
+// has no middle post.
 koshi = headboard_style == "koshi";
 koshi_post_top = headboard_top - post_t;                // posts stop under the cap
 koshi_n = round((headboard_w + koshi_gap) / (slat_w + koshi_gap));
@@ -354,7 +355,8 @@ module headboard() {
 		// posts line up with the head legs
 		for (s = [-1, 1])
 			part(c_post, [s > 0 ? leg_x0 : -leg_x0 - leg_w, -post_t, 0], [leg_w, post_t, post_top]);
-		part(c_post, [-post_w/2, -post_t, 0], [post_w, post_t, post_top]);
+		// middle post (board style only): floor to top, bolted through the head apron
+		if (!koshi) part(c_post, [-post_w/2, -post_t, 0], [post_w, post_t, post_top]);
 	}
 }
 
@@ -363,7 +365,7 @@ module headboard_bolts() {
 	for (s = [-1, 1]) for (z = [deck_bottom - 200, deck_bottom - 70])
 		color("silver") translate([s * (leg_x0 + leg_w/2), -post_t - 15 - explode, z])
 			rotate([-90, 0, 0]) cylinder(d = 10, h = post_t + leg_w + 10, $fn = 16);
-	for (z = middle_bolt_zs)
+	if (!koshi) for (z = middle_bolt_zs)
 		color("silver") translate([0, -post_t - 15 - explode, z])
 			rotate([-90, 0, 0]) cylinder(d = 10, h = 2 * post_t + 25, $fn = 16);
 }
@@ -650,7 +652,7 @@ echo(str("Side rims              2 x ", L - leg_inset));
 echo(str("Foot apron             1 x ", W - 2 * rim_inset));
 echo(str("Head apron             1 x ", 2 * leg_x0));
 echo(str("Headboard posts        2 x ", koshi ? koshi_post_top : headboard_top));
-echo(str("Headboard middle post  1 x ", koshi ? koshi_post_top : headboard_top, " (floor to top, bolted through the head apron)"));
+if (!koshi) echo(str("Headboard middle post  1 x ", headboard_top, " (floor to top, bolted through the head apron)"));
 echo("--- 50x25 ---");
 echo(str("Slats                  ", slat_count, " x ", slat_len));
 if (use_sleds) {
