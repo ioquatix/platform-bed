@@ -55,6 +55,13 @@ slats = 20;                   // number of slats, spread evenly between the flat
 slat_target_centres = 100;    // used when slats = 0: pick a count giving roughly these centres
 
 /* [Headboard] */
+headboard_style = "boards";   // "boards": three 200x25 boards across the posts
+                              // "koshi":  Japanese - close vertical 50x25 slats (like a machiya lattice)
+                              //           on two rails, under a 100x50 top cap that overhangs the ends
+                              //           with angled end cuts (after a torii's kasagi)
+koshi_gap = 21;               // target gap between the vertical slats (half a slat)
+cap_overhang = 100;           // how far the top cap runs past the slats at each end
+cap_bevel = 30;               // end cuts: the top of the cap is this much longer than the bottom, each end
 headboard_boards = 3;
 headboard_clearance = 150;    // gap from the top of the deck to the bottom of the headboard boards
 headboard_gap = 10;
@@ -319,14 +326,35 @@ module legs() {
 // posts, so they sit over the head end of the futon, starting headboard_clearance above the deck.
 // The middle post runs down to the floor too, and bolts through the middle of the head apron, so it
 // stiffens the headboard and props the apron where the spine lands on it.
+koshi = headboard_style == "koshi";
+koshi_post_top = headboard_top - post_t;                // posts stop under the cap
+koshi_n = round((headboard_w + koshi_gap) / (slat_w + koshi_gap));
+koshi_pitch = (headboard_w - slat_w) / (koshi_n - 1);
+cap_len = headboard_w + 2 * cap_overhang;
+
 module headboard() {
 	translate([0, -explode, 0]) {
-		for (i = [0 : headboard_boards - 1])
-			part(c_board, [-headboard_w/2, 0, headboard_bottom + i * (board_h + headboard_gap)], [headboard_w, t, board_h]);
+		post_top = koshi ? koshi_post_top : headboard_top;
+		if (koshi) {
+			// two 50x25 rails across the front of the posts, one at each end of the slats
+			for (z = [headboard_bottom, koshi_post_top - slat_w])
+				part(c_post, [-headboard_w/2, 0, z], [headboard_w, slat_t, slat_w]);
+			// vertical slats on the rails, spread so the end ones finish flush with the rail ends
+			for (i = [0 : koshi_n - 1])
+				part(c_board, [-headboard_w/2 + i * koshi_pitch, slat_t, headboard_bottom], [slat_w, slat_t, koshi_post_top - headboard_bottom]);
+			// top cap: 100x50 laid flat on the posts, overhanging the ends, with angled end cuts
+			color(c_post) hull() {
+				translate([-cap_len/2, -post_t, headboard_top - 1]) cube([cap_len, post_w, 1]);
+				translate([-cap_len/2 + cap_bevel, -post_t, koshi_post_top]) cube([cap_len - 2 * cap_bevel, post_w, 1]);
+			}
+		} else {
+			for (i = [0 : headboard_boards - 1])
+				part(c_board, [-headboard_w/2, 0, headboard_bottom + i * (board_h + headboard_gap)], [headboard_w, t, board_h]);
+		}
 		// posts line up with the head legs
 		for (s = [-1, 1])
-			part(c_post, [s > 0 ? leg_x0 : -leg_x0 - leg_w, -post_t, 0], [leg_w, post_t, headboard_top]);
-		part(c_post, [-post_w/2, -post_t, 0], [post_w, post_t, headboard_top]);
+			part(c_post, [s > 0 ? leg_x0 : -leg_x0 - leg_w, -post_t, 0], [leg_w, post_t, post_top]);
+		part(c_post, [-post_w/2, -post_t, 0], [post_w, post_t, post_top]);
 	}
 }
 
@@ -536,6 +564,12 @@ bedside_front_leg_y = bedside_y0 + bedside_w - stick;   // front legs: under the
 bedside_floor_top = drawer_floor_gap + stick + t;  // floor tier rails: same gap off the floor as the box fronts
 bedside_tops = [bedside_floor_top, deck_top, deck_top + mattress_h];   // floor, deck, futon
 bedside_leg_top = bedside_backrest ? headboard_bottom + board_h : bedside_tops[2];
+// koshi style: the backrest is a short run of the headboard's slats under a smaller version of its cap,
+// which overhangs the outer end only (the inner end stops short of the headboard)
+side_koshi_n = round((bedside_d + koshi_gap) / (slat_w + koshi_gap));
+side_koshi_pitch = (bedside_d - slat_w) / (side_koshi_n - 1);
+side_cap_overhang = 40;
+side_cap_bevel = 15;
 assert(!show_bedside || bedside_x0 >= mattress_w/2 + 5, "Side table hits the futon - increase bedside_spacer_t");
 
 module bedside(s) {
@@ -548,8 +582,19 @@ module bedside(s) {
 			part(c_stick, [x, bedside_front_leg_y, 0], [stick, stick, bedside_tops[2] - t]);
 		}
 		// backrest: one board on the front of the back legs, in line with the bottom headboard board
-		if (bedside_backrest)
+		if (bedside_backrest && !koshi)
 			part(c_board, [bedside_x0, 0, headboard_bottom], [bedside_d, t, board_h]);
+		// koshi backrest: two rails on the back legs, slats on the rails, a cap on the legs
+		if (bedside_backrest && koshi) {
+			for (z = [headboard_bottom, bedside_leg_top - slat_w])
+				part(c_post, [bedside_x0, 0, z], [bedside_d, slat_t, slat_w]);
+			for (i = [0 : side_koshi_n - 1])
+				part(c_board, [bedside_x0 + i * side_koshi_pitch, slat_t, headboard_bottom], [slat_w, slat_t, bedside_leg_top - headboard_bottom]);
+			color(c_post) hull() {
+				translate([bedside_x0, -stick, bedside_leg_top + post_t - 1]) cube([bedside_d + side_cap_overhang, post_w, 1]);
+				translate([bedside_x0, -stick, bedside_leg_top]) cube([bedside_d + side_cap_overhang - side_cap_bevel, post_w, 1]);
+			}
+		}
 		// tiers: two full-width boards with a shadow gap, on a pair of rails between the front and back legs.
 		// The top covers the front legs; the lower boards are notched around them.
 		for (k = [0 : 2])
@@ -587,7 +632,13 @@ echo(str("Drawer opening", side_mid_legs ? "s " : " (one per side) ", opening, "
 echo("--- 200x25 ---");
 echo(str("Flat side boards       2 x ", L));
 echo(str("Flat head/foot boards  2 x ", W - 2 * board_h));
-echo(str("Headboard boards       ", headboard_boards, " x ", headboard_w));
+if (koshi) {
+	echo(str("--- Koshi headboard: ", koshi_n, " slats at ", round(koshi_pitch * 10) / 10, " centres (", round((koshi_pitch - slat_w) * 10) / 10, " gaps)"));
+	echo(str("50x25 slats            ", koshi_n, " x ", koshi_post_top - headboard_bottom));
+	echo(str("50x25 rails            2 x ", headboard_w));
+	echo(str("100x50 top cap         1 x ", cap_len, " (laid flat, ends cut back ", cap_bevel, " at the bottom)"));
+} else
+	echo(str("Headboard boards       ", headboard_boards, " x ", headboard_w));
 echo(str("Drawer fronts          ", 4 * drawer_front_boards, " x ", front_w, " (", drawer_front_boards, " per drawer", drawer_front_boards > 1 ? str(", edge-glued -> ", drawer_front_h, " tall") : "", ")"));
 if (show_foot_panel) echo(str("Foot panel             ", drawer_front_boards, " x ", W - 2 * rim_inset, " (edge-glued -> ", drawer_front_h, " tall)"));
 echo("--- 100x100 ---");
@@ -598,8 +649,8 @@ echo(str("Side bearers + spine   3 x ", foot_apron_y - head_apron_y - post_t));
 echo(str("Side rims              2 x ", L - leg_inset));
 echo(str("Foot apron             1 x ", W - 2 * rim_inset));
 echo(str("Head apron             1 x ", 2 * leg_x0));
-echo(str("Headboard posts        2 x ", headboard_top));
-echo(str("Headboard middle post  1 x ", headboard_top, " (floor to top, bolted through the head apron)"));
+echo(str("Headboard posts        2 x ", koshi ? koshi_post_top : headboard_top));
+echo(str("Headboard middle post  1 x ", koshi ? koshi_post_top : headboard_top, " (floor to top, bolted through the head apron)"));
 echo("--- 50x25 ---");
 echo(str("Slats                  ", slat_count, " x ", slat_len));
 if (use_sleds) {
@@ -630,7 +681,12 @@ if (show_bedside) {
 	echo(str("50x50 front legs       4 x ", bedside_tops[2] - t, " (the top overlaps them)"));
 	echo(str("50x50 rails            ", bedside_floor ? 12 : 8, " x ", bedside_front_leg_y - bedside_y0, " (a pair under each tier)"));
 	echo(str("200x25 tier boards     ", bedside_floor ? 12 : 8, " x ", bedside_d, bedside_floor ? " (the 4 front boards of the floor and lower tiers notched around the front legs)" : ""));
-	if (bedside_backrest) echo(str("200x25 backrest        2 x ", bedside_d, " (in line with the bottom headboard board, ", headboard_bottom, "-", headboard_bottom + board_h, ")"));
+	if (bedside_backrest && !koshi) echo(str("200x25 backrest        2 x ", bedside_d, " (in line with the bottom headboard board, ", headboard_bottom, "-", headboard_bottom + board_h, ")"));
+	if (bedside_backrest && koshi) {
+		echo(str("50x25 backrest slats   ", 2 * side_koshi_n, " x ", bedside_leg_top - headboard_bottom, " (", side_koshi_n, " per table)"));
+		echo(str("50x25 backrest rails   4 x ", bedside_d));
+		echo(str("100x50 backrest caps   2 x ", bedside_d + side_cap_overhang, " (laid flat, outer end cut back ", side_cap_bevel, ")"));
+	}
 	echo(str("Clear between tiers: ", bedside_tops[1] - t - bedside_tops[0], " floor to lower (", bedside_tops[1] - t - stick - bedside_tops[0], " under the rails), ", bedside_tops[2] - t - bedside_tops[1], " lower to upper (", bedside_tops[2] - t - stick - bedside_tops[1], " under the rails)"));
 }
 if (show_cabinets) {
